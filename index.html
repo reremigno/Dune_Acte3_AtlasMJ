@@ -81,7 +81,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"EB Garamond",Georgia
 .domPip:hover{border-color:var(--cyan)}
 .domPip.on{background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 7px -2px var(--cyan)}
 
-/* traits & atouts */
+.chip.trait.fondateur .fedit{margin-left:7px;font-size:11px;opacity:.5;cursor:pointer}.chip.trait.fondateur .fedit:hover{opacity:1}.chip.trait.fondateur.vide{border-style:dashed;opacity:.72}
+  /* traits & atouts */
 .chip{border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:7px;background:rgba(10,18,38,.5);transition:.15s}
 .chip .cn{font-family:"Cinzel",serif;font-size:13px;color:var(--silver);letter-spacing:.02em}
 .chip .cd{font-size:12.5px;color:var(--silver-dim);font-style:italic;margin-top:3px;line-height:1.4}
@@ -819,11 +820,11 @@ const STATUTS=[
 ];
 /* Domaines de Maison (Acte III par défaut) */
 const DOMAINES=[
-  {id:'combat',nom:'Combat',sub:'puissance militaire',base:2},
-  {id:'analyse',nom:'Analyse',sub:'renseignement',base:2},
-  {id:'discipline',nom:'Discipline',sub:'loyauté population',base:2},
+  {id:'combat',nom:'Combat',sub:'puissance militaire',base:3},
+  {id:'analyse',nom:'Analyse',sub:'renseignement',base:3},
+  {id:'discipline',nom:'Discipline',sub:'loyauté population',base:3},
   {id:'mobilite',nom:'Mobilité',sub:'logistique / épiçage',base:2},
-  {id:'rhetorique',nom:'Rhétorique',sub:'diplomatie / CHOM',base:2}
+  {id:'rhetorique',nom:'Rhétorique',sub:'diplomatie / CHOM',base:3}
 ];
 /* Traits de Maison — invocables pour 1 jeton */
 const TRAITS=[
@@ -1238,6 +1239,33 @@ function sec(id,title,bodyHTML){
     <div class="hBd"><div class="hBdIn">${bodyHTML}</div></div>
   </div>`;
 }
+function fondateur(){const h=H();return h.fondateur||null;}
+function escF(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fondateurHTML(){
+  const f=fondateur();
+  if(!f) return `<div class="chip trait fondateur vide" onclick="editFondateur()">
+      <span class="ct">\u25c7 libre</span>
+      <div class="cn">Trait fondateur</div>
+      <div class="cd">Le Trait n\u00e9 de la vocation de la Maison, port\u00e9 par la Forge \u2014 ou tout Trait accord\u00e9 en cours de partie. Cliquez pour le nommer.</div></div>`;
+  const on=!!(ST.traitsOn&&ST.traitsOn.fondateur);
+  return `<div class="chip trait fondateur" onclick="toggleFondateur()">
+      <span class="ct">${on?'\u2726 invoqu\u00e9':'fondateur'}</span>
+      <div class="cn">${escF(f.nom)}<span class="fedit" onclick="event.stopPropagation();editFondateur()" title="Modifier">\u270e</span></div>
+      <div class="cd">${f.desc?escF(f.desc):'\u2014'}</div></div>`;
+}
+function editFondateur(){
+  const f=fondateur()||{nom:'',desc:''};
+  const nom=prompt("Nom du Trait fondateur (laisser vide pour le retirer) :",f.nom||'');
+  if(nom===null)return;
+  if(!nom.trim()){delete H().fondateur;if(ST.traitsOn)delete ST.traitsOn.fondateur;save();renderHouse();return;}
+  const desc=prompt("Effet ou description (facultatif) :",f.desc||'');
+  H().fondateur={nom:nom.trim(),desc:(desc===null?'':desc.trim())};
+  save();renderHouse();
+}
+function toggleFondateur(){
+  if(!fondateur())return editFondateur();
+  ST.traitsOn=ST.traitsOn||{};ST.traitsOn.fondateur=!ST.traitsOn.fondateur;save();renderHouse();
+}
 function renderHouse(){
   const st=statutObj();
   /* statut */
@@ -1267,9 +1295,9 @@ function renderHouse(){
   /* domaines */
   const domHTML=DOMAINES.map(d=>{
     const v=domVal(d.id);
-    const pips=[1,2,3].map(n=>`<div class="domPip ${v>=n?'on':''}" onclick="setDom('${d.id}',${n})"></div>`).join('');
+    const pips=[1,2,3,4,5,6].map(n=>`<div class="domPip ${v>=n?'on':''}" onclick="setDom('${d.id}',${n})"></div>`).join('');
     return `<div class="domRow"><div class="dn">${d.nom}<span>${d.sub}</span></div><div class="domPips">${pips}</div></div>`;
-  }).join('')+`<div class="melNote" style="margin-top:4px">Domaines de Maison (0-3) : ils servent de Compétences dans les jets étendus de la Phase Intrigue. Ils montent acte après acte.</div>`;
+  }).join('')+`<div class="melNote" style="margin-top:4px">Domaines de Maison (0-6) : ils servent de Compétences dans les jets étendus de la Phase Intrigue — seuil = Domaine + Principe. Ils montent par la conquête : un Tableau sécurisé peut porter un Domaine en récompense.</div>`;
   /* traits */
   const traitsHTML=TRAITS.map(t=>{
     const locked=t.lock&&!statutUnlocked(t.lock);
@@ -1277,12 +1305,12 @@ function renderHouse(){
     return `<div class="chip trait ${locked?'locked':''}" onclick="${locked?'':`toggleTrait('${t.id}')`}">
       <span class="ct">${on?'✦ invoqué':'Acte '+t.acte}</span>
       <div class="cn">${t.nom}</div><div class="cd">${t.desc}</div></div>`;
-  }).join('')+`<div class="melNote" style="margin-top:4px">Invocables pour 1 jeton de Mélange (effet de scène). Cliquez pour marquer un Trait comme invoqué.</div>`;
+  }).join('')+fondateurHTML()+`<div class="melNote" style="margin-top:4px">Invocables pour 1 jeton de Mélange (effet de scène). Cliquez pour marquer un Trait comme invoqué.</div>`;
   /* atouts */
   const sel=selAtout();
   const atoutsHTML=ATOUTS.map(a=>{
     const lv=atoutLvl(a.id);
-    const pips=[1,2,3].map(n=>`<div class="alp ${lv>=n?'on':''}" onclick="event.stopPropagation();setAtoutLvl('${a.id}',${n})"></div>`).join('');
+    const pips=[1,2,3,4,5,6].map(n=>`<div class="alp ${lv>=n?'on':''}" onclick="event.stopPropagation();setAtoutLvl('${a.id}',${n})"></div>`).join('');
     return `<div class="atout ${sel===a.id?'sel':''}" onclick="setSelAtout('${a.id}')">
       <div class="arow"><span class="an">${a.fond?'★ ':''}${a.nom}</span><span class="alv">${pips}</span></div>
       <div class="ad">${a.desc}</div>
@@ -1369,7 +1397,7 @@ function renderHouse(){
     ${sec('atouts','Atouts de Maison',atoutsHTML+selBan)}
     ${sec('maisonnee','La Maisonnée',agentsHTML)}`;
 }
-window.setStatut=setStatut;window.setMelange=setMelange;window.setMenace=setMenace;window.spendMelange=spendMelange;window.gainMelange=gainMelange;
+window.editFondateur=editFondateur;window.toggleFondateur=toggleFondateur;window.setStatut=setStatut;window.setMelange=setMelange;window.setMenace=setMenace;window.spendMelange=spendMelange;window.gainMelange=gainMelange;
 window.poserAmorce=poserAmorce;window.doEffondrement=doEffondrement;window.annulerEffondrement=annulerEffondrement;window.addSaison=addSaison;window.toggleArc=toggleArc;window.setDette=setDette;window.toggleBonus=toggleBonus;window.toggleFourche=toggleFourche;window.togglePalier=togglePalier;
 window.setDom=setDom;window.toggleTrait=toggleTrait;window.setAtoutLvl=setAtoutLvl;window.setSelAtout=setSelAtout;window.menace=menace;
 
